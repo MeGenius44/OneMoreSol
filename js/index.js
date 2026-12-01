@@ -419,9 +419,7 @@ function renderMeters() {
         }
         if (now.health < shownMeters.health) {
             playSound('hurt');
-            if (shownMeters.health - now.health >= 15) {
-                shakeScene(2, 250);
-            }
+            shakeScene(2, 250);
         }
         if (now.science !== shownMeters.science) {
             playAnimation(byId('scienceStat'), 'changed');
