@@ -1618,6 +1618,55 @@ function copyStory() {
     }
 }
 
+// Keys during Pip's training. They press the real buttons, so the training's
+// click guard (guardClick in intro.js) decides what is allowed.
+function onTrainingKey(event) {
+    if (event.key === 'Escape') {
+        if (byId('earthPopup').classList.contains('active')) {
+            hidePopups();
+        }
+        return;
+    }
+
+    // Enter or Space: Pip's Next button, or End turn when there is no Next button
+    if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (document.activeElement) {
+            document.activeElement.blur();
+        }
+        const next = byId('coachNext');
+        if (next.style.display !== 'none') {
+            next.click();
+        } else {
+            byId('endTurnButton').click();
+        }
+        return;
+    }
+
+    if (busy) {
+        return;
+    }
+
+    // Call Earth popup: 1-4
+    if (byId('earthPopup').classList.contains('active')) {
+        if (event.key >= '1' && event.key <= '4') {
+            event.preventDefault();
+            const button = byId('earthTopics').children[Number(event.key) - 1];
+            if (button) {
+                button.click();
+            }
+        }
+        return;
+    }
+
+    if (event.key >= '1' && event.key <= '6') {
+        event.preventDefault();
+        byId(CARD_IDS[Number(event.key) - 1]).click();
+    } else if (event.key === 'e' || event.key === 'E') {
+        byId('callEarth').click();
+    }
+}
+
 // Keyboard
 function onKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
@@ -1626,10 +1675,14 @@ function onKeyDown(event) {
     if (!gamescreen.classList.contains('active')) {
         return;
     }
-    if (typeof intro !== 'undefined' && intro.training) {
-        return; // Pip's training has its own rules
-    }
+    // if (typeof intro !== 'undefined' && intro.training) {
+    //     return; // Pip's training has its own rules
+    // }
     if (event.target.closest && event.target.closest('input, textarea, select') !== null) {
+        return;
+    }
+    if (typeof intro !== 'undefined' && intro.training) {
+        onTrainingKey(event);
         return;
     }
 
