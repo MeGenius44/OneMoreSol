@@ -369,7 +369,14 @@ function startMission(seed) {
         scienceThisSol: 0,
         mealsThisSol: 0,
         eventsThisSol: [],
-        solStart: null
+        solStart: null,
+
+        // Quests
+        quests: makeQuests(),
+        bonusDraft: false,
+        airdrop: null,
+        airdropTaken: false,
+        airdropSol: seed % 2 === 0 ? 4 : 7
     };
 
     game.schedule = buildSchedule();
@@ -411,6 +418,11 @@ function startTurn() {
     game.event = game.schedule[now];
     game.eventsThisSol.push(game.event.id);
     applyEvent(game.event);
+
+    if (game.sol === game.airdropSol && game.turn === 1) {
+        game.airdrop = { turn: now };
+        game.eventNews.push('Earth dropped a supply pod near the base! Tap the crate before this turn ends.');
+    }
 
     if (game.health <= 0) {
         endMission('evacuated');
@@ -470,19 +482,6 @@ function applyEventEffect(eventId) {
     }
 }
 
-// Breaks one random card for a few turns. The hand crank never breaks.
-// function applyFault() {
-//     if (game.effects.sparePart) {
-//         game.effects.sparePart = false;
-//         game.eventNews.push('Your spare part fixed it right away!');
-//         return;
-//     }
-//     const canBreak = ['research', 'chargeBackup', 'greenhouse', 'shelter', 'explore'];
-//     const cardId = canBreak[randomInt(canBreak.length)];
-//     game.effects.locked[cardId] = CONFIG.faultTurns;
-//     game.eventNews.push(CARDS[cardId].name + ' is broken for ' + turnsText(CONFIG.faultTurns) + '.');
-// }
-
 // Breaks one random card until Earth fixes it. The hand crank never breaks.
 function applyFault() {
     if (game.effects.sparePart) {
@@ -524,6 +523,7 @@ function callEarth(topicId) {
     const delay = 1 + randomInt(2);     // 1 or 2 turns
     game.earth.pending = { topic: topicId, arrivesAt: getTurnNumber() + delay };
     addLog('earthCall', CONFIG.callEarthCost);
+    addQuestProgress('signalMaster');
     game.cardNews.push('[time] You called Earth. The answer comes in ' + turnsText(delay) + '.');
     return true;
 }
@@ -637,6 +637,7 @@ function playCard(cardId) {
     } else if (cardId === 'greenhouse') {
         addHealth(game.stats.greenhouseHeal);
         game.mealsThisSol++;
+        addQuestProgress('botanist');
         addLog('meal', game.stats.greenhouseHeal);
         game.cardNews.push('The crew ate fresh food. +' + game.stats.greenhouseHeal + ' health.');
     } else if (cardId === 'shelter') {
@@ -718,6 +719,7 @@ function endTurn() {
     }
     const now = getTurnNumber();
     game.turnNews = [];
+    game.airdrop = null;
 
     // Solar panels (day turns only).
     if (!isNight()) {
@@ -750,6 +752,7 @@ function endTurn() {
         gain = gain - blocked;
         if (stormDose > 0) {
             addLog('shelteredStorm', blocked);
+            addQuestProgress('stormChaser');
             game.turnNews.push('The shelter blocked ' + Math.round(blocked) + ' radiation.');
         }
     } else if (stormDose > 0) {
@@ -773,11 +776,7 @@ function endTurn() {
     if (game.effects.dustTurns > 0) {
         game.effects.dustTurns--;
     }
-    // for (const cardId in game.effects.locked) {
-    //     if (game.effects.locked[cardId] > 0) {
-    //         game.effects.locked[cardId]--;
-    //     }
-    // }
+
     // An old explore scan is out of date: roll a new result.
     if (game.earth.scanTurn !== -1 && game.earth.scanTurn <= now) {
         game.earth.scanTurn = -1;
@@ -852,6 +851,14 @@ function endSol() {
         }
     }
 
+    const bonus = game.bonusDraft && !madeDiscovery;
+    if (madeDiscovery || bonus) {
+        game.upgradeOffer = makeUpgradeOffer(bonus);
+        if (bonus) {
+            game.bonusDraft = false;
+        }
+    }
+
     game.solReport = {
         sol: game.sol,
         powerChange: game.power + game.backup - game.solStart.power,
@@ -861,6 +868,7 @@ function endSol() {
         meals: game.mealsThisSol,
         leak: leak,
         events: game.eventsThisSol,
+        bonusDraft: bonus,
         discovery: madeDiscovery,
         stormTomorrow: stormTomorrow
     };
@@ -876,9 +884,6 @@ function endSol() {
         return;
     }
 
-    if (madeDiscovery) {
-        game.upgradeOffer = makeUpgradeOffer();
-    }
     game.phase = 'solReport';
 }
 
@@ -903,7 +908,7 @@ function startNextSol() {
 }
 
 // Offers 3 different items. Each one gets its own rarity.
-function makeUpgradeOffer() {
+function makeUpgradeOffer(forceRare) {
     const items = UPGRADES.slice();     // a copy we can take items out of
     const offer = [];
     for (let i = 0; i < 3; i++) {
@@ -911,7 +916,8 @@ function makeUpgradeOffer() {
         const item = items[index];
         items.splice(index, 1);
 
-        const rarity = pickByWeight(RARITIES);
+        const rarity = forceRare ? RARITIES.find(function (r) { 
+            return r.id === 'rare'; }) : pickByWeight(RARITIES);
         let value = item.values[0];
         if (rarity.id === 'rare') {
             value = item.values[1];
@@ -936,7 +942,6 @@ function pickUpgrade(index) {
     } else if (upgrade.id === 'battery') {
         game.stats.batteryMax += upgrade.value;
     } else if (upgrade.id === 'greenhouse') {
-        // game.stats.greenhouseHeal += upgrade.value;
         game.stats.greenhouseHeal = Math.min(CONFIG.greenhouseHealMax, game.stats.greenhouseHeal + upgrade.value);
     } else if (upgrade.id === 'medbay') {
         game.stats.healthMax += upgrade.value;
@@ -999,4 +1004,60 @@ function getDebrief() {
         lines.push({ text: text, fact: FACTS[info.fact].text, source: FACTS[info.fact].source });
     }
     return lines;
+}
+
+function makeQuests() {
+    const quests = {};
+    QUESTS.forEach(function (def) {
+        quests[def.id] = { progress: 0, done: false };
+    });
+    return quests;
+}
+
+function addQuestProgress(id) {
+    const quest = game.quests[id];
+    if (quest === undefined || quest.done) {
+        return;
+    }
+    quest.progress++;
+    const def = QUESTS.find(function (q) { return q.id === id; });
+    if (quest.progress >= def.goal) {
+        quest.done = true;
+        if (id === 'botanist') {
+            addScience(15);
+        } else if (id === 'stormChaser') {
+            game.bonusDraft = true;
+        } else if (id === 'signalMaster') {
+            addPower(20);
+        }
+    }
+}
+
+// Returns the message to show, or '' if there is no pod.
+function collectAirdrop() {
+    if (game.airdrop === null || game.phase !== 'choose') {
+        return '';
+    }
+    game.airdrop = null;
+    game.airdropTaken = true;
+    const kind = randomInt(3);
+    if (kind === 0) {
+        addBackup(25);
+        return '[crate] Supply pod: +25 backup power!';
+    }
+    if (kind === 1) {
+        addScience(20);
+        return '[crate] Supply pod: +20 science!';
+    }
+    let fixed = false;
+    for (const cardId in game.effects.locked) {
+        if (game.effects.locked[cardId] > 0) {
+            game.effects.locked[cardId] = 0;
+            fixed = true;
+        }
+    }
+    if (!fixed) {
+        game.effects.sparePart = true;
+    }
+    return fixed ? '[crate] Supply pod: a repair kit fixed everything!' : '[crate] Supply pod: a spare part. The next breakdown is fixed for free.';
 }

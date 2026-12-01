@@ -231,15 +231,6 @@ function clearPlan() {
     }
 }
 
-// function onEndTurnClick() {
-//     if (busy || game.phase !== 'choose') {
-//         return;
-//     }
-//     busy = true;
-//     playedFromPlan = 0;
-//     playNextCard();
-// }
-
 function playNextCard() {
     if (playedFromPlan >= plan.length || game.phase !== 'choose') {
         finishTurnOnPage();
@@ -291,6 +282,47 @@ function startNewMission() {
             pulseHotspots();
         }
     }, 1800);
+
+    shownQuestDone = {};
+    crateWasShown = false;
+    shownBrokenKey = '';
+}
+
+// Where the yellow warning sits for each broken card (percent of the picture)
+const BROKEN_SPOTS = {
+    research:     { x: 29, y: 73 },
+    chargeBackup: { x: 85, y: 50 },
+    greenhouse:   { x: 76, y: 19 },
+    shelter:      { x: 68, y: 48 },
+    explore:      { x: 36, y: 64 }
+};
+let shownBrokenKey = '';
+
+function renderBrokenMarks() {
+    const broken = [];
+    for (const cardId in game.effects.locked) {
+        if (game.effects.locked[cardId] > 0) {
+            broken.push(cardId);
+        }
+    }
+    const key = broken.join(',');
+    if (key === shownBrokenKey) {
+        return;
+    }
+    shownBrokenKey = key;
+    byId('scene').querySelectorAll('.broken-mark').forEach(function (mark) {
+        mark.remove();
+    });
+    broken.forEach(function (cardId) {
+        const spot = BROKEN_SPOTS[cardId];
+        const mark = document.createElement('div');
+        mark.className = 'broken-mark';
+        mark.title = CARDS[cardId].name + ' is broken';
+        mark.style.left = spot.x + '%';
+        mark.style.top = spot.y + '%';
+        mark.innerHTML = iconHtml('warning');
+        byId('scene').appendChild(mark);
+    });
 }
 
 function render() {
@@ -298,7 +330,10 @@ function render() {
     renderMeters();
     renderScene();
     renderAtmosphere();
-    renderUpgradeBadges(); //
+    renderUpgradeBadges();
+    renderBrokenMarks();
+    renderQuests();
+    renderAirdrop();
     renderEvent();
     renderCards();
     renderPlan();
@@ -385,7 +420,7 @@ function renderMeters() {
         if (now.health < shownMeters.health) {
             playSound('hurt');
             if (shownMeters.health - now.health >= 15) {
-                shakeScene(3, 350);
+                shakeScene(2, 250);
             }
         }
         if (now.science !== shownMeters.science) {
@@ -441,11 +476,6 @@ function renderScene() {
 
     // Storm and dust effects on top of the picture.
     let effect = 'scene-effect';
-    // if (game.event.id === 'solarStorm') {
-    //     effect += ' storm';
-    // } else if (game.effects.dustTurns > 0) {
-    //     effect += ' dust';
-    // }
     if (game.event.id == 'solarStorm') {
         effect += ' storm';
     }
@@ -526,29 +556,6 @@ function renderEvent() {
 
     byId('eventBox').classList.toggle('danger', isDanger);
     fillList('eventNews', game.eventNews);
-    renderNews();
-}
-
-// The news box is a log that stays on the page. While you choose, it shows what
-// happened last turn. When you press End turn it is cleared and fills up with
-// the new results as the cards are played. Then the new turn replaces it again.
-function renderNews() {
-    if (busy) {
-        byId('cardNewsTitle').textContent = 'This turn: your cards';
-        byId('turnNewsTitle').textContent = 'This turn: how it ends';
-        fillList('cardNews', game.cardNews.length > 0 ? game.cardNews : ['Playing your cards...']);
-        fillList('turnNews', []);
-        return;
-    }
-    byId('cardNewsTitle').textContent = 'Last turn: your cards';
-    byId('turnNewsTitle').textContent = 'Last turn: how it ended';
-    if (getTurnNumber() === 0) {
-        fillList('cardNews', ['Nothing has happened yet. Pick your cards and end the turn.']);
-        fillList('turnNews', []);
-        return;
-    }
-    fillList('cardNews', game.lastCardNews.length > 0 ? game.lastCardNews : ['No cards were played.']);
-    fillList('turnNews', game.turnNews);
 }
 
 // The cost and gain line of a card, for example "[power] -15   [science] +10" (icons, see js/icons.js).
@@ -568,9 +575,6 @@ function getCardCostText(cardId) {
     if (cardId === 'chargeBackup') {
         return '[power] -' + cost + '   [backup] +' + CONFIG.chargeBackupGain;
     }
-    // if (cardId === 'greenhouse') {
-    //     return '[power] -' + cost + '   [health] +' + game.stats.greenhouseHeal;
-    // }
     if (cardId === 'greenhouse') {
         return '[power] -' + cost + '   [health] +' + game.stats.greenhouseHeal + '   meals ' + game.mealsThisSol + '/' + CONFIG.mealsPerSol;
     }
@@ -621,47 +625,6 @@ function renderCards() {
     byId('callEarth').classList.toggle('disabled', earthReason !== '');
     byId('earthNote').textContent = earthReason === '' ? (anythingBroken() ? 'Something is broken! Ask for Repair help.' : 'Ask Mission Control for help.') : 'Not now: ' + earthReason;
 }
-
-// The list of picked cards and the End turn button.
-// function renderPlan() {
-//     const list = byId('planList');
-//     list.innerHTML = '';
-//     for (let i = 0; i < plan.length; i++) {
-//         const chip = document.createElement('span');
-//         chip.className = 'plan-chip';
-//         if (i < playedFromPlan) {
-//             chip.className += ' done';
-//         }
-//         chip.textContent = (i + 1) + '. ' + CARDS[plan[i]].name;
-//         list.appendChild(chip);
-//     }
-//     if (plan.length === 0) {
-//         list.textContent = 'No cards picked. Click a card to pick it.';
-//     }
-
-//     const left = getPlanPower();
-//     let powerText = '[power] Power after your cards: ' + Math.max(0, left);
-//     if (left < CONFIG.lifeSupportCost) {
-//         powerText += '   [warning] Life support needs ' + CONFIG.lifeSupportCost + '!';
-//     }
-//     setIconText(byId('planPower'), powerText);
-//     byId('planPower').classList.toggle('warn', left < CONFIG.lifeSupportCost);
-//     byId('clearPlanButton').style.display = (plan.length > 0 && !busy) ? 'inline-block' : 'none';
-
-//     const button = byId('endTurnButton');
-//     // The button glows when cards are picked and waiting to be played.
-//     button.classList.toggle('ready', plan.length > 0 && !busy);
-//     if (busy) {
-//         button.textContent = 'Playing your cards...';
-//     } else if (plan.length === 0) {
-//         button.textContent = 'End turn →';
-//     } else if (plan.length === 1) {
-//         button.textContent = 'Play 1 card and end turn →';
-//     } else {
-//         button.textContent = 'Play ' + plan.length + ' cards and end turn →';
-//     }
-//     button.disabled = busy || game.phase !== 'choose';
-// }
 
 // The list of picked cards, the safety preview and the End turn button.
 function renderPlan() {
@@ -794,29 +757,66 @@ function renderPopupForPhase() {
     }
 }
 
+function getSolTips(report) {
+    const tips = [];
+    if (anythingBroken()) {
+        tips.push('[fault] Something is broken. Press E and pick Repair help.');
+    }
+    if (report.stormTomorrow) {
+        tips.push('[shelter] A storm may come. Keep ' + CARDS.shelter.cost + ' power free for Take shelter.');
+    }
+    if (game.health <= LOW_HEALTH + 20) {
+        tips.push('[health] Health is low. Play Greenhouse (up to ' + CONFIG.mealsPerSol + ' meals each sol).');
+    }
+    if (game.power + game.backup <= 40) {
+        tips.push('[power] Power is low. Charge the backup on a sunny turn.');
+    }
+    if (game.dose >= 50) {
+        tips.push('[radiation] Radiation is ' + Math.round(game.dose) + ' / ' + CONFIG.doseLimit + '. Shelter in every storm and skip Explore.');
+    }
+    const need = getDiscoveryCost() - game.science;
+    if (!report.discovery && need > 0) {
+        tips.push('[science] About ' + Math.ceil(need / Math.max(1, game.stats.researchScience)) + ' more Research cards to the next discovery.');
+    }
+    return tips.slice(0, 3);
+}
+
 function fillSolReport() {
     const report = game.solReport;
+    const today = game.history[game.history.length - 1];
     byId('reportTitle').textContent = 'Sol ' + report.sol + ' report';
+    byId('reportCommander').textContent = 'Commander ' + intro.callsign + ':';
 
     const lines = [];
-    lines.push('[health] Health today: ' + signed(report.healthChange));
-    lines.push('[power] Power today: ' + signed(report.powerChange));
-    lines.push('[radiation] Radiation today: ' + signed(report.doseChange));
+    if (today !== undefined) {
+        const info = getEventInfo(today.event);
+        lines.push('[' + (info !== null ? info.icon : 'calm') + '] Biggest event: ' + (info !== null ? info.name : 'a quiet sol'));
+        lines.push('[health] Lowest health today: ' + today.minHealth);
+    }
+    lines.push('[health] Health: ' + signed(report.healthChange) + ' (now ' + Math.round(game.health) + ' / ' + game.stats.healthMax + ')');
+    lines.push('[power] Power: ' + signed(report.powerChange) + ' (now ' + Math.round(game.power + game.backup) + ')');
+    lines.push('[radiation] Radiation: ' + signed(report.doseChange) + ' (now ' + Math.round(game.dose) + ' / ' + CONFIG.doseLimit + ')');
     lines.push('[science] Science earned: ' + signed(report.scienceEarned));
     if (report.meals === 0) {
-        lines.push('[health] Nobody ate fresh food today. Hunger cost ' + CONFIG.hungerPerSol + ' health.');
+        lines.push('[health] Nobody ate fresh food. Hunger cost ' + CONFIG.hungerPerSol + ' health.');
     } else {
-        lines.push('[health] The crew ate, but still got hungry: -' + CONFIG.hungerPerSol + ' health.');
+        lines.push('[health] The crew ate ' + report.meals + ' fresh meal(s), but still got hungry: -' + CONFIG.hungerPerSol + ' health.');
     }
     if (report.leak > 0) {
         lines.push('[backup] The backup battery leaked ' + report.leak + ' power.');
     }
     if (report.discovery) {
         lines.push('[science] You made a discovery! Pick an upgrade next.');
+    } else if (report.bonusDraft) {
+        lines.push('[science] Quest reward: pick a RARE upgrade next!');
     } else {
-        lines.push('[science] Science for the next discovery: ' + game.science + ' / ' + getDiscoveryCost());
+        lines.push('[science] Next discovery: ' + game.science + ' / ' + getDiscoveryCost());
     }
     fillList('reportList', lines);
+
+    const tips = getSolTips(report);
+    byId('reportTipsTitle').hidden = tips.length === 0;
+    fillList('reportTips', tips);
 
     if (report.stormTomorrow) {
         setIconText(byId('reportForecast'), '[warning] Forecast: the Sun is active. A solar storm may hit tomorrow. (' + getDataLabel() + ')');
@@ -848,7 +848,66 @@ function fillUpgradeChoices() {
     }
 }
 
-// ---------- Upgrade badges on the base picture ----------
+// Render the quests
+
+let shownQuestDone = {};
+let crateWasShown = false;
+
+function renderQuests() {
+    const quests = game.quests || {};
+    byId('questBox').hidden = Object.keys(quests).length === 0;
+    const list = byId('questList');
+    list.innerHTML = '';
+    QUESTS.forEach(function (def) {
+        const quest = quests[def.id];
+        if (quest === undefined) {
+            return;
+        }
+        const item = document.createElement('li');
+        setIconText(item, (quest.done ? '[science] ' : '[starEmpty] ') + def.name + ' ' + Math.min(quest.progress, def.goal) + '/' + def.goal + ': ' + def.reward);
+        item.title = def.text;
+        list.appendChild(item);
+        if (quest.done && !shownQuestDone[def.id]) {
+            shownQuestDone[def.id] = true;
+            setTimeout(function () {
+                showToast('[science] Quest done: ' + def.name + '! ' + def.reward);
+                playSound('fanfare');
+            }, 900);
+        }
+    });
+}
+
+function renderAirdrop() {
+    const on = game.airdrop !== null && game.phase === 'choose';
+    byId('airdropCrate').hidden = !on;
+    if (crateWasShown && !on && !game.airdropTaken && game.phase !== 'ended') {
+        showToast('[dust] The dust buried the supply pod.');
+    }
+    crateWasShown = on;
+}
+
+function setUpAirdrop() {
+    const crate = document.createElement('button');
+    crate.id = 'airdropCrate';
+    crate.className = 'airdrop-crate';
+    crate.hidden = true;
+    crate.setAttribute('aria-label', 'Supply pod');
+    crate.innerHTML = iconHtml('crate');
+    crate.addEventListener('click', function () {
+        if (busy) {
+            return;
+        }
+        const text = collectAirdrop();
+        if (text !== '') {
+            playSound('fanfare');
+            render();
+            showToast(text);
+        }
+    });
+    byId('scene').appendChild(crate);
+}
+
+// Upgrade badges on the base picture
 const UPGRADE_ICONS = { lab: 'lab', solar: 'solar', battery: 'cell', greenhouse: 'sprout', medbay: 'medbay', walls: 'bricks' };
 const RARITY_ORDER = ['common', 'rare', 'epic'];
 let shownUpgradeCount = 0;
@@ -1075,7 +1134,7 @@ function setUpPage() {
         const button = document.createElement('button');
         button.className = 'choice';
         button.dataset.topic = topic.id;
-        button.textContent = topic.name + ': ' + topic.text;
+        button.textContent = (i + 1) + '. ' + topic.name + ': ' + topic.text;
         button.addEventListener('click', function () {
             callEarth(topic.id);
             trimPlan();
@@ -1139,6 +1198,8 @@ function setUpPage() {
         showToast('[backup] The backup battery is used only when the main battery is empty.');
     });
     byId('factsPip').addEventListener('click', pokePip);
+
+    setUpAirdrop();
 }
 
 // Base hotspots and Pip
@@ -1155,8 +1216,29 @@ function solarText() {
     return line;
 }
 
+function getResearchGain() {
+    let gain = game.stats.researchScience;
+    if (game.effects.researchBoost) {
+        gain = Math.round(gain * CONFIG.scienceTipMultiplier);
+    }
+    if (game.effects.shelterTurns > 0) {
+        gain = Math.max(1, Math.round(gain * CONFIG.shelterResearchMultiplier));
+    }
+    return gain;
+}
+
+function antennaText() {
+    if (game.earth.pending !== null) {
+        return '[time] Waiting for an answer from Earth.';
+    }
+    if (game.earth.forecast !== null) {
+        return '[telescope] Earth says: next turn is "' + getEventInfo(game.earth.forecast.eventId).name + '".';
+    }
+    return '[time] The antenna talks to Earth. Answers take 1 or 2 turns.';
+}
+
 const HOTSPOTS = [
-    { label: 'Habitat', left: 22, top: 23, width: 28, height: 47, text: function () {
+    { label: 'Habitat', left: 22, top: 29, width: 28, height: 42, text: function () {
         let line = '[health] Crew health: ' + Math.max(0, game.health) + ' / ' + game.stats.healthMax + '.';
         const walls = Math.round((1 - game.stats.doseMultiplier) * 100);
         if (walls > 0) {
@@ -1164,25 +1246,21 @@ const HOTSPOTS = [
         }
         return line;
     } },
-    { label: 'Greenhouse', left: 67, top: 19, width: 18, height: 28, text: function () {
+    { label: 'Greenhouse', left: 67, top: 19, width: 18, height: 24, text: function () {
         return '[health] Every greenhouse meal heals ' + game.stats.greenhouseHeal + '.';
     } },
-    { label: 'Shelter', left: 59, top: 47, width: 17, height: 25, text: function () {
+    { label: 'Shelter', left: 59, top: 48, width: 17, height: 25, text: function () {
         if (game.effects.shelterTurns > 0) {
             return '[shelter] The crew is safe for ' + turnsText(game.effects.shelterTurns) + '.';
         }
         return '[shelter] The shelter is empty. Play Take shelter before a storm.';
     } },
-    { label: 'Solar panels', left: 12, top: 17, width: 9, height: 65, text: solarText },
-    { label: 'Solar panels', left: 77, top: 50, width: 17, height: 28, text: solarText },
-    { label: 'Antenna', left: 57, top: 16, width: 7, height: 40, text: function () {
-        if (game.earth.pending !== null) {
-            return '[time] Waiting for an answer from Earth.';
-        }
-        if (game.earth.forecast !== null) {
-            return '[telescope] Earth says: next turn is "' + getEventInfo(game.earth.forecast.eventId).name + '".';
-        }
-        return '[time] The antenna talks to Earth. Answers take 1 or 2 turns.';
+    { label: 'Solar panels', left: 12.5, top: 17, width: 7.5, height: 67, text: solarText },
+    { label: 'Solar panels', left: 77, top: 50, width: 17, height: 30, text: solarText },
+    { label: 'Antenna', left: 25, top: 0, width: 8, height: 28, text: antennaText },
+    { label: 'Antenna 2', left: 57, top: 17, width: 8, height: 30, text: antennaText },
+    { label: 'Research lab', left: 20.5, top: 73, width: 17, height: 27, text: function () {
+        return '[science] Research Lab: +' + getResearchGain() + ' stars for every Research card.';
     } }
 ];
 
@@ -1414,10 +1492,9 @@ function renderAtmosphere() {
     if (key !== shownEventKey) {
         shownEventKey = key;
         if (game.event.id === 'solarStorm') {
-            shakeScene(5, 900);
             playSound('thrust');
         } else if (game.event.id === 'fault') {
-            shakeScene(4, 500);
+            shakeScene(4, 500); // shake, maybe delete
             playSound('clunk');
         }
     }
@@ -1427,7 +1504,7 @@ function renderAtmosphere() {
     const lifeSupportFailed = game.turnNews.length > 0 && game.turnNews.some(function (line) {
         return line.indexOf('No power') === 0;
     });
-    scene.classList.toggle('dim', anythingBroken() || game.power + game.backup <= 0);
+    scene.classList.toggle('dim', game.power + game.backup <= 0);
     scene.classList.toggle('blackout', lifeSupportFailed);
 }
 
@@ -1564,6 +1641,25 @@ function onKeyDown(event) {
                 hidePopups();
                 return;
             }
+        }
+        return;
+    }
+    // Sol report: Enter or Space presses Continue
+    if (byId('solReportPopup').classList.contains('active') && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        if (document.activeElement) {
+            document.activeElement.blur();   // so the focused End turn button cannot fire too
+        }
+        byId('reportClose').click();
+        return;
+    }
+
+    // Call Earth: keys 1-4 pick the topic
+    if (byId('earthPopup').classList.contains('active') && event.key >= '1' && event.key <= '4') {
+        event.preventDefault();
+        const button = byId('earthTopics').children[Number(event.key) - 1];
+        if (button) {
+            button.click();
         }
         return;
     }

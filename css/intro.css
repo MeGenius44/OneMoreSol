@@ -132,6 +132,16 @@
     text-transform: uppercase;
 }
 
+.callsign-name { 
+    cursor: text; 
+    outline: none; 
+} 
+
+.callsign-name:focus { 
+    border-bottom: 2px 
+    solid var(--sun); 
+}
+
 .callsign-name.rolled {
     animation: rollName 0.3s ease-out;
 }

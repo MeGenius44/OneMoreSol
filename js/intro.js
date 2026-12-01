@@ -43,7 +43,7 @@ const TRAINING_EVENTS = [
     { id: 'calm' },
     { id: 'spoiledFood' },
     { id: 'flareWarning', label: 'Training drill', date: '', lines: [] },
-    { id: 'solarStorm', label: 'Training drill', date: '', multiple: 4.5, dose: 21, lines: [] }
+    { id: 'solarStorm', extra: 'dustStorm', label: 'Training drill', date: '', multiple: 4.5, dose: 21, lines: [] }
 ];
 
 // One step of the training:
@@ -935,6 +935,8 @@ function startTraining() {
         return schedule;
     };
     startNewMission();
+    game.quests = {};
+    game.airdropSol = -1;
     buildSchedule = realBuildSchedule;
 
     intro.training = true;
@@ -1081,6 +1083,32 @@ function setUpIntro() {
     renderLanding();
 
     byId('callsignRoll').addEventListener('click', rollCallsign);
+    // The player can type their own name (letters, numbers, space, ' and -, 16 characters)
+    const nameBox = byId('callsignName');
+    function cleanName(text) {
+        return text.replace(/[^\p{L}\p{N} '\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    }
+    nameBox.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            nameBox.blur();
+        }
+    });
+    nameBox.addEventListener('paste', function (event) {
+        event.preventDefault();
+        document.execCommand('insertText', false, cleanName(event.clipboardData.getData('text')));
+    });
+    nameBox.addEventListener('blur', function () {
+        const name = cleanName(nameBox.textContent);
+        if (name === '') {
+            rollCallsign();
+            return;
+        }
+        intro.callsign = name;
+        remember('callsign', name);
+        nameBox.textContent = name;
+        showPipLine();
+    });
     byId('startbutton').addEventListener('click', onLaunchClick);
     byId('altStartButton').addEventListener('click', onAltStartClick);
     byId('airlock').addEventListener('click', finishLaunch);

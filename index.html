@@ -20,7 +20,7 @@
 
             <div class="callsign">
                 <span class="callsign-label">Your call sign</span>
-                <span class="callsign-name" id="callsignName"></span>
+                <span class="callsign-name" id="callsignName" contenteditable="true" spellcheck="false" title="Tap to type your own name"></span>
                 <button id="callsignRoll" class="roll-button" title="Roll a new call sign" aria-label="Roll a new call sign"><span data-icon="dice"></span></button>
             </div>
 
@@ -97,6 +97,16 @@
     <div class="gamescreen">
         <div class="game-layout">
             <div class="side-panel">
+                <!-- This turn's event -->
+                <div class="event-box" id="eventBox">
+                    <div class="event-title">
+                        <span id="eventIcon"></span>
+                        <span id="eventName"></span>
+                        <span class="data-label" id="eventLabel"></span>
+                    </div>
+                    <p id="eventText"></p>
+                    <ul id="eventNews"></ul>
+                </div>
                 <!-- The cards picked for this turn. They are played when the turn ends. -->
                 <div class="plan-box">
                     <div class="plan-header">
@@ -106,6 +116,11 @@
                     <div id="planList" class="plan-list"></div>
                     <div id="planPower" class="small-text"></div>
                     <div id="planPreview" class="plan-preview"></div>
+                </div>
+
+                <div class="quest-box plan-box" id="questBox" hidden>
+                    <div class="panel-title">Side missions</div>
+                    <ul id="questList"></ul>
                 </div>
 
                 <!-- Fun space facts -->
@@ -202,25 +217,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- This turn's event -->
-                <div class="event-box" id="eventBox">
-                    <div class="event-title">
-                        <span id="eventIcon"></span>
-                        <span id="eventName"></span>
-                        <span class="data-label" id="eventLabel"></span>
-                    </div>
-                    <p id="eventText"></p>
-                    <ul id="eventNews"></ul>
-                </div>
-
-                <!-- What the cards did this turn, and how the last turn ended -->
-                <div class="news-box">
-                    <div class="news-title" id="cardNewsTitle">Last turn: your cards</div>
-                    <ul id="cardNews"></ul>
-                    <div class="news-title" id="turnNewsTitle">Last turn: how it ended</div>
-                    <ul id="turnNews"></ul>
-                </div>
             </div>
 
             <div class="right-panel">
@@ -298,7 +294,10 @@
     <div class="overlay" id="solReportPopup">
         <div class="popup">
             <h2 id="reportTitle">Sol report</h2>
+            <p id="reportCommander" class="forecast"></p>
             <ul id="reportList"></ul>
+            <h4 id="reportTipsTitle">Tips for tomorrow</h4>
+            <ul id="reportTips"></ul>
             <p id="reportForecast" class="forecast"></p>
             <button class="main-button" id="reportClose">Continue</button>
         </div>

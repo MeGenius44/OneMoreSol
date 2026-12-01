@@ -50,7 +50,6 @@ const CONFIG = {
     chargeBackupGain: 24,
     crankPower: 15,             // the hand crank is for emergencies only:
     crankHealthCost: 18,        // it costs more health than the power is worth
-    // faultTurns: 2,
     spoiledFoodDamage: 10,
     earthMessageScience: 5,
 
@@ -250,3 +249,10 @@ const FUN_FACTS = [
 
 // Which event counts as the "biggest" of a sol, from most to least dramatic (for the Mission Log).
 const EVENT_DRAMA = ['solarStorm', 'flareWarning', 'fault', 'dustStorm', 'coldSnap', 'spoiledFood', 'clearSky', 'suppliesFound', 'earthMessage', 'solarNews', 'calm'];
+
+// Quests
+const QUESTS = [
+    { id: 'botanist',     name: 'Botanist',      goal: 4, text: 'Cook 4 Greenhouse meals',        reward: '+15 [science]' },
+    { id: 'stormChaser',  name: 'Storm Chaser',  goal: 1, text: 'Survive a solar storm in the shelter', reward: 'a free RARE upgrade' },
+    { id: 'signalMaster', name: 'Signal Master', goal: 3, text: 'Call Earth 3 times',              reward: '+20 [power]' }
+];
